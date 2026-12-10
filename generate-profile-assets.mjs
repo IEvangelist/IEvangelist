@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,6 +13,9 @@ const profile = {
     darkSvg: "https://raw.githubusercontent.com/IEvangelist/IEvangelist/main/dark_mode.svg",
     lightSvg: "https://raw.githubusercontent.com/IEvangelist/IEvangelist/main/light_mode.svg",
   },
+  // Commits in private repos, which only an owner token can see. Calculated 2026-12-10 by summing
+  // commitContributionsByRepository where repository.isPrivate; added to the public-only count.
+  privateCommitContributions: 3594,
 };
 
 const svg = {
@@ -219,16 +222,6 @@ function setRowValue(label, value) {
   row.value = value;
 }
 
-function getPublishedCommitContributions() {
-  const path = join(outputDir, "dark_mode.svg");
-  if (!existsSync(path)) {
-    return 0;
-  }
-
-  const match = readFileSync(path, "utf8").match(/class="key">Commits<\/tspan>.*?class="value">([\d,]+)<\/tspan>/);
-  return match ? Number(match[1].replaceAll(",", "")) : 0;
-}
-
 async function isProfileOwnerToken(login) {
   try {
     const data = await githubGraphql("query { viewer { login } }");
@@ -243,20 +236,9 @@ async function updateDynamicRows() {
   setRowValue("Repos", formatNumber(stats.repos));
   setRowValue("Stars", formatNumber(stats.stars));
 
-  // Lifetime commit contributions should never shrink. A lower count means the token can't see some private
-  // contributions (not the owner, or missing repo scope / org SSO), so keep the published value instead.
-  const publishedCommits = getPublishedCommitContributions();
-  if (stats.commitContributions >= publishedCommits) {
-    setRowValue("Commits", formatNumber(stats.commitContributions));
-  } else {
-    const reason = ownerToken
-      ? `the ${profile.login} token may be missing the repo scope or SSO authorization for some orgs`
-      : `the token is not ${profile.login}, so it only sees public contributions; set the PROFILE_STATS_TOKEN secret`;
-    console.warn(
-      `::warning::Token sees ${formatNumber(stats.commitContributions)} commit contributions, fewer than the published ${formatNumber(publishedCommits)}; keeping the published value (${reason}).`,
-    );
-    setRowValue("Commits", formatNumber(publishedCommits));
-  }
+  // Non-owner tokens (like the Actions token) only see public commits, so add the static private count.
+  const commits = ownerToken ? stats.commitContributions : stats.commitContributions + profile.privateCommitContributions;
+  setRowValue("Commits", formatNumber(commits));
   setRowValue("Followers", formatNumber(stats.followers));
 }
 

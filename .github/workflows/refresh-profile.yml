@@ -28,7 +28,7 @@ jobs:
           node-version: '26'
       - name: Generate profile assets
         env:
-          # PROFILE_STATS_TOKEN must act as IEvangelist to count private-repo commits; the Actions token only sees public ones.
+          # Optional; the generator adds a static private-commit count when the token only sees public commits.
           GITHUB_TOKEN: ${{ secrets.PROFILE_STATS_TOKEN || github.token }}
         run: node generate-profile-assets.mjs
       - name: Commit changed assets
