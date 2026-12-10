@@ -44,9 +44,9 @@ text, tspan { white-space: pre; }
   <tspan x="620" y="263" class="key">Bluesky</tspan><tspan class="cc"> ........ </tspan><tspan class="value">@davidpine.dev</tspan>
   <tspan x="620" y="286" class="key">LinkedIn</tspan><tspan class="cc"> ............. </tspan><tspan class="value">in/dpine</tspan>
   <tspan x="620" y="324" class="accent">- GitHub Stats </tspan><tspan class="cc">----------------</tspan>
-  <tspan x="620" y="354" class="key">Repos</tspan><tspan class="cc"> ..................... </tspan><tspan class="value">331</tspan>
-  <tspan x="620" y="377" class="key">Stars</tspan><tspan class="cc"> ................... </tspan><tspan class="value">1,824</tspan>
-  <tspan x="620" y="400" class="key">Commits</tspan><tspan class="cc"> ................ </tspan><tspan class="value">13,514</tspan>
-  <tspan x="620" y="423" class="key">Followers</tspan><tspan class="cc"> ............... </tspan><tspan class="value">1,016</tspan>
+  <tspan x="620" y="354" class="key">Repos</tspan><tspan class="cc"> ..................... </tspan><tspan class="value">367</tspan>
+  <tspan x="620" y="377" class="key">Stars</tspan><tspan class="cc"> ................... </tspan><tspan class="value">1,850</tspan>
+  <tspan x="620" y="400" class="key">Commits</tspan><tspan class="cc"> ................ </tspan><tspan class="value">15,490</tspan>
+  <tspan x="620" y="423" class="key">Followers</tspan><tspan class="cc"> ............... </tspan><tspan class="value">1,027</tspan>
 </text>
 </svg>
