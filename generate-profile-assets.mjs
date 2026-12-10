@@ -243,13 +243,17 @@ async function updateDynamicRows() {
   setRowValue("Repos", formatNumber(stats.repos));
   setRowValue("Stars", formatNumber(stats.stars));
 
-  // Private-repo commits are only counted when the token acts as the profile owner; otherwise keep the published value.
+  // Lifetime commit contributions should never shrink. A lower count means the token can't see some private
+  // contributions (not the owner, or missing repo scope / org SSO), so keep the published value instead.
   const publishedCommits = getPublishedCommitContributions();
-  if (ownerToken || !publishedCommits) {
+  if (stats.commitContributions >= publishedCommits) {
     setRowValue("Commits", formatNumber(stats.commitContributions));
   } else {
+    const reason = ownerToken
+      ? `the ${profile.login} token may be missing the repo scope or SSO authorization for some orgs`
+      : `the token is not ${profile.login}, so it only sees public contributions; set the PROFILE_STATS_TOKEN secret`;
     console.warn(
-      `::warning::Token is not ${profile.login}, so it only sees public commit contributions (${formatNumber(stats.commitContributions)}); keeping the published ${formatNumber(publishedCommits)}. Set the PROFILE_STATS_TOKEN secret to refresh this value.`,
+      `::warning::Token sees ${formatNumber(stats.commitContributions)} commit contributions, fewer than the published ${formatNumber(publishedCommits)}; keeping the published value (${reason}).`,
     );
     setRowValue("Commits", formatNumber(publishedCommits));
   }
