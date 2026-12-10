@@ -193,21 +193,43 @@ async function getCommitContributions(login) {
       }
       user(login: $login) {
         contributionsCollection(from: $from, to: $to) {
-          totalCommitContributions
+          totalRepositoriesWithContributedCommits
+          commitContributionsByRepository(maxRepositories: 100) {
+            repository {
+              isPrivate
+            }
+            contributions {
+              totalCount
+            }
+          }
         }
       }
     }`;
+
+  // Count only commits in repos listed as public, so the result is the same whatever private repos the token can see.
+  async function countPublic(from, to) {
+    const data = await githubGraphql(query, { login, from: from.toISOString(), to: to.toISOString() });
+    await waitForRateLimitIfNeeded(data.rateLimit);
+    const collection = data.user.contributionsCollection;
+    if (collection.totalRepositoriesWithContributedCommits > collection.commitContributionsByRepository.length) {
+      // The API lists at most 100 repos per range, so split the range until nothing is cut off.
+      const middle = new Date((from.getTime() + to.getTime()) / 2);
+      return (await countPublic(from, middle)) + (await countPublic(new Date(middle.getTime() + 1), to));
+    }
+
+    return collection.commitContributionsByRepository
+      .filter((entry) => !entry.repository.isPrivate)
+      .reduce((sum, entry) => sum + entry.contributions.totalCount, 0);
+  }
 
   let total = 0;
   const user = await githubJson(`/users/${login}`);
   const startYear = new Date(user.created_at).getUTCFullYear();
   const currentYear = new Date().getUTCFullYear();
   for (let year = startYear; year <= currentYear; year += 1) {
-    const from = `${year}-01-01T00:00:00Z`;
-    const to = year === currentYear ? new Date().toISOString() : `${year}-12-31T23:59:59Z`;
-    const data = await githubGraphql(query, { login, from, to });
-    total += data.user.contributionsCollection.totalCommitContributions;
-    await waitForRateLimitIfNeeded(data.rateLimit);
+    const from = new Date(`${year}-01-01T00:00:00Z`);
+    const to = year === currentYear ? new Date() : new Date(`${year}-12-31T23:59:59Z`);
+    total += await countPublic(from, to);
   }
 
   return total;
@@ -222,23 +244,11 @@ function setRowValue(label, value) {
   row.value = value;
 }
 
-async function isProfileOwnerToken(login) {
-  try {
-    const data = await githubGraphql("query { viewer { login } }");
-    return data.viewer.login.toLowerCase() === login.toLowerCase();
-  } catch {
-    return false;
-  }
-}
-
 async function updateDynamicRows() {
-  const [stats, ownerToken] = await Promise.all([getGithubStats(profile.login), isProfileOwnerToken(profile.login)]);
+  const stats = await getGithubStats(profile.login);
   setRowValue("Repos", formatNumber(stats.repos));
   setRowValue("Stars", formatNumber(stats.stars));
-
-  // Non-owner tokens (like the Actions token) only see public commits, so add the static private count.
-  const commits = ownerToken ? stats.commitContributions : stats.commitContributions + profile.privateCommitContributions;
-  setRowValue("Commits", formatNumber(commits));
+  setRowValue("Commits", formatNumber(stats.commitContributions + profile.privateCommitContributions));
   setRowValue("Followers", formatNumber(stats.followers));
 }
 
