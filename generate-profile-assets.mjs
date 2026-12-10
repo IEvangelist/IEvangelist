@@ -229,19 +229,30 @@ function getPublishedCommitContributions() {
   return match ? Number(match[1].replaceAll(",", "")) : 0;
 }
 
+async function isProfileOwnerToken(login) {
+  try {
+    const data = await githubGraphql("query { viewer { login } }");
+    return data.viewer.login.toLowerCase() === login.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 async function updateDynamicRows() {
-  const stats = await getGithubStats(profile.login);
+  const [stats, ownerToken] = await Promise.all([getGithubStats(profile.login), isProfileOwnerToken(profile.login)]);
   setRowValue("Repos", formatNumber(stats.repos));
   setRowValue("Stars", formatNumber(stats.stars));
 
-  // Tokens without access to private contributions (e.g. the Actions token) see fewer commits; never publish a lower count.
+  // Private-repo commits are only counted when the token acts as the profile owner; otherwise keep the published value.
   const publishedCommits = getPublishedCommitContributions();
-  if (stats.commitContributions < publishedCommits) {
+  if (ownerToken || !publishedCommits) {
+    setRowValue("Commits", formatNumber(stats.commitContributions));
+  } else {
     console.warn(
-      `::warning::Token sees ${formatNumber(stats.commitContributions)} commit contributions, fewer than the published ${formatNumber(publishedCommits)}; keeping the published value.`,
+      `::warning::Token is not ${profile.login}, so it only sees public commit contributions (${formatNumber(stats.commitContributions)}); keeping the published ${formatNumber(publishedCommits)}. Set the PROFILE_STATS_TOKEN secret to refresh this value.`,
     );
+    setRowValue("Commits", formatNumber(publishedCommits));
   }
-  setRowValue("Commits", formatNumber(Math.max(stats.commitContributions, publishedCommits)));
   setRowValue("Followers", formatNumber(stats.followers));
 }
 
