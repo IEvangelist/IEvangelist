@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -219,11 +219,29 @@ function setRowValue(label, value) {
   row.value = value;
 }
 
+function getPublishedCommitContributions() {
+  const path = join(outputDir, "dark_mode.svg");
+  if (!existsSync(path)) {
+    return 0;
+  }
+
+  const match = readFileSync(path, "utf8").match(/class="key">Commits<\/tspan>.*?class="value">([\d,]+)<\/tspan>/);
+  return match ? Number(match[1].replaceAll(",", "")) : 0;
+}
+
 async function updateDynamicRows() {
   const stats = await getGithubStats(profile.login);
   setRowValue("Repos", formatNumber(stats.repos));
   setRowValue("Stars", formatNumber(stats.stars));
-  setRowValue("Commits", formatNumber(stats.commitContributions));
+
+  // Tokens without access to private contributions (e.g. the Actions token) see fewer commits; never publish a lower count.
+  const publishedCommits = getPublishedCommitContributions();
+  if (stats.commitContributions < publishedCommits) {
+    console.warn(
+      `::warning::Token sees ${formatNumber(stats.commitContributions)} commit contributions, fewer than the published ${formatNumber(publishedCommits)}; keeping the published value.`,
+    );
+  }
+  setRowValue("Commits", formatNumber(Math.max(stats.commitContributions, publishedCommits)));
   setRowValue("Followers", formatNumber(stats.followers));
 }
 

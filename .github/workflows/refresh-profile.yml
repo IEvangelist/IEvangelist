@@ -1,10 +1,13 @@
 name: Refresh profile
 
 on:
+  schedule:
+    # Mondays at 09:17 UTC
+    - cron: '17 9 * * 1'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: refresh-profile
@@ -25,7 +28,19 @@ jobs:
           node-version: '22'
       - name: Generate profile assets
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          # Optional PROFILE_STATS_TOKEN lets private commit contributions count; the Actions token never lowers the published value.
+          GITHUB_TOKEN: ${{ secrets.PROFILE_STATS_TOKEN || github.token }}
         run: node generate-profile-assets.mjs
-      - name: Inspect generated changes
-        run: git diff -- README.md dark_mode.svg light_mode.svg
+      - name: Commit changed assets
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if git diff --quiet -- README.md dark_mode.svg light_mode.svg; then
+            echo "Profile assets are already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md dark_mode.svg light_mode.svg
+          git commit -m "Refresh profile stats"
+          git push origin "HEAD:$DEFAULT_BRANCH"
